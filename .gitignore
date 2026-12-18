@@ -9,3 +9,5 @@ captures/
 .cxx/
 app/src/main/assets/filters/easylist.txt
 app/src/main/assets/filters/easyprivacy.txt
+app/src/main/assets/filters/ublock.txt
+app/src/main/assets/filters/peterlowe.txt

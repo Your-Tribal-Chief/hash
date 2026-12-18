@@ -45,3 +45,13 @@
 ##[id^="div-gpt-ad"]
 ##.ad-banner
 ##.advertisement
+! YouTube ad and ad-tracking endpoints (video ads themselves are removed by YouTubeShield)
+||youtube.com/api/stats/ads
+||youtube.com/pagead/
+||youtube.com/ptracking
+||youtube.com/get_midroll_info
+||youtube.com/youtubei/v1/log_event?*adformat
+||youtube.com/pcs/activeview
+||googleads.g.doubleclick.net^
+||static.doubleclick.net^
+||imasdk.googleapis.com^

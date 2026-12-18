@@ -28,6 +28,8 @@ jobs:
           mkdir -p app/src/main/assets/filters
           curl -fsSL --retry 3 https://easylist.to/easylist/easylist.txt -o app/src/main/assets/filters/easylist.txt || echo "easylist download failed"
           curl -fsSL --retry 3 https://easylist.to/easylist/easyprivacy.txt -o app/src/main/assets/filters/easyprivacy.txt || echo "easyprivacy download failed"
+          curl -fsSL --retry 3 https://ublockorigin.github.io/uAssets/filters/filters.txt -o app/src/main/assets/filters/ublock.txt || echo "ublock download failed"
+          curl -fsSL --retry 3 "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext" -o app/src/main/assets/filters/peterlowe.txt || echo "peterlowe download failed"
           ls -la app/src/main/assets/filters
 
       - name: Build

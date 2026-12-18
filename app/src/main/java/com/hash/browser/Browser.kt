@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.webkit.ScriptHandler
+import com.hash.browser.core.YouTubeShield
 import com.hash.browser.core.AdBlocker
 import com.hash.browser.core.Js
 import com.hash.browser.core.ProxyServer
@@ -75,6 +77,7 @@ class Tab(val id: Long, val isPrivate: Boolean) {
     var thumbnail by mutableStateOf<Bitmap?>(null)
     val blocked = mutableStateListOf<String>()
     @Volatile var pageHost: String? = null
+    var ytHandler: ScriptHandler? = null         // YouTube ad shield, injected at document start
     var pendingUrl: String? = null               // url to load once the WebView exists
 
     val isHome get() = url.isEmpty()
@@ -322,6 +325,7 @@ class Browser(private val activity: Activity) {
         applyUserAgent(wv, tab.desktop)
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, !store.blockThirdPartyCookies)
         wv.setBackgroundColor(android.graphics.Color.WHITE)
+        applyYouTubeShield(tab, wv)
         wv.webViewClient = Client(tab)
         wv.webChromeClient = Chrome(tab)
         wv.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
@@ -341,6 +345,29 @@ class Browser(private val activity: Activity) {
         wv.settings.userAgentString = if (desktop)
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Safari/537.36"
         else mobile
+    }
+
+    /** YouTube shield is on unless Shields are off globally or for any YouTube host. */
+    private fun youTubeShieldOn(): Boolean =
+        shieldsOn && allowlist.none { YouTubeShield.isYouTube(it) }
+
+    /**
+     * Registers the YouTube script so it runs before any page script, in every YouTube frame.
+     * Older WebViews without document-start scripts fall back to injection in onPageStarted.
+     */
+    private fun applyYouTubeShield(tab: Tab, wv: WebView) {
+        tab.ytHandler?.remove()
+        tab.ytHandler = null
+        if (!youTubeShieldOn()) return
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            try {
+                tab.ytHandler = WebViewCompat.addDocumentStartJavaScript(wv, YouTubeShield.SCRIPT, YouTubeShield.ORIGINS)
+            } catch (e: Exception) { /* fall back to onPageStarted injection */ }
+        }
+    }
+
+    private fun refreshYouTubeShield() {
+        tabs.forEach { t -> t.webView?.let { applyYouTubeShield(t, it) } }
     }
 
     private fun shieldsActiveFor(host: String?): Boolean =
@@ -378,6 +405,10 @@ class Browser(private val activity: Activity) {
             tab.favicon = favicon
             tab.progress = 5
             view.evaluateJavascript(Js.PRIVACY_SIGNALS, null)
+            if (YouTubeShield.isYouTube(tab.pageHost) && youTubeShieldOn()) {
+                // no-op when the document-start copy already ran (guarded by window.__hashYT)
+                view.evaluateJavascript(YouTubeShield.SCRIPT, null)
+            }
             runScripts(view, url, RunAt.START)
         }
 
@@ -391,6 +422,7 @@ class Browser(private val activity: Activity) {
                 val css = adBlocker.cosmeticCss(host, store.aggressiveShields)
                 if (css.isNotEmpty()) view.evaluateJavascript(Js.injectCss("hash-shields", css), null)
             }
+            if (YouTubeShield.isYouTube(host) && youTubeShieldOn()) view.evaluateJavascript(YouTubeShield.SCRIPT, null)
             runScripts(view, url, RunAt.END)
             main.postDelayed({ if (tab.url == url) runScripts(view, url, RunAt.IDLE) }, 600)
             if (!tab.isPrivate) store.addHistory(view.title ?: "", url)
@@ -546,6 +578,7 @@ class Browser(private val activity: Activity) {
     fun setShieldsEnabled(on: Boolean) {
         store.shieldsEnabled = on
         shieldsOn = on
+        refreshYouTubeShield()
         reload()
     }
 
@@ -556,6 +589,7 @@ class Browser(private val activity: Activity) {
         if (enabled) set.remove(host) else set.add(host)
         allowlist = set
         store.shieldsAllowlist = set
+        refreshYouTubeShield()
         reload()
     }
 

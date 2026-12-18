@@ -208,6 +208,8 @@ class Store(context: Context) {
         val DEFAULT_FILTER_URLS = listOf(
             "https://easylist.to/easylist/easylist.txt",
             "https://easylist.to/easylist/easyprivacy.txt",
+            "https://ublockorigin.github.io/uAssets/filters/filters.txt",
+            "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext",
         )
         val DEFAULT_SPEED_DIALS = listOf(
             SpeedDial("YouTube", "https://m.youtube.com"),
